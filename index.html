@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Proton | Sui Lending Aggregator</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+    <style>
+      :root {
+        --vapor-bg: #10002b;
+        --vapor-pink: #ff71ce;
+        --vapor-cyan: #01cdfe;
+        --vapor-lime: #05ffa1;
+        --vapor-yellow: #fffb96;
+      }
+      body {
+        font-family: 'Inter', sans-serif;
+        background-color: var(--vapor-bg);
+        color: #e0e0ff;
+        overflow-x: hidden;
+      }
+      .font-mono {
+        font-family: 'JetBrains Mono', monospace;
+      }
+      
+      /* CRT Scanline Effect */
+      .scanlines {
+        background: linear-gradient(
+          to bottom,
+          rgba(255,255,255,0),
+          rgba(255,255,255,0) 50%,
+          rgba(0,0,0,0.1) 50%,
+          rgba(0,0,0,0.1)
+        );
+        background-size: 100% 4px;
+        position: fixed;
+        top: 0; left: 0; right: 0; bottom: 0;
+        pointer-events: none;
+        z-index: 9999;
+      }
+      
+      /* Retro Sun */
+      .retro-sun {
+        width: 600px;
+        height: 600px;
+        background: linear-gradient(to top, #ff71ce, #ffeb3b);
+        border-radius: 50%;
+        position: absolute;
+        bottom: -250px;
+        left: 50%;
+        transform: translateX(-50%);
+        mask-image: linear-gradient(to bottom, black 50%, transparent 50%);
+        mask-size: 100% 12px;
+        z-index: 0;
+        filter: drop-shadow(0 0 40px #ff71ce);
+        opacity: 0.8;
+      }
+
+      /* Moving Grid */
+      .retro-grid {
+        position: absolute;
+        bottom: 0;
+        left: 0;
+        width: 100%;
+        height: 60vh;
+        background: 
+          linear-gradient(transparent 0%, var(--vapor-pink) 2%, transparent 3%),
+          linear-gradient(90deg, transparent 0%, var(--vapor-cyan) 2%, transparent 3%);
+        background-size: 60px 60px;
+        transform: perspective(500px) rotateX(60deg) translateY(100px) scale(2);
+        opacity: 0.2;
+        z-index: 0;
+        animation: grid-move 20s linear infinite;
+        pointer-events: none;
+      }
+
+      @keyframes grid-move {
+        0% { background-position: 0 0; }
+        100% { background-position: 0 1000px; }
+      }
+
+      /* UI Animations */
+      @keyframes slideUpFade {
+        from { opacity: 0; transform: translateY(20px); }
+        to { opacity: 1; transform: translateY(0); }
+      }
+      
+      .animate-slide-up {
+        animation: slideUpFade 0.6s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+      }
+      
+      .stagger-1 { animation-delay: 100ms; }
+      .stagger-2 { animation-delay: 200ms; }
+      .stagger-3 { animation-delay: 300ms; }
+      .stagger-4 { animation-delay: 400ms; }
+
+      @keyframes marquee {
+        0% { transform: translateX(0); }
+        100% { transform: translateX(-50%); }
+      }
+
+      .animate-marquee {
+        animation: marquee 30s linear infinite;
+      }
+
+      .text-shadow-neon {
+        text-shadow: 0 0 5px rgba(255, 113, 206, 0.5), 0 0 10px rgba(255, 113, 206, 0.3);
+      }
+      
+      .text-shadow-cyan {
+        text-shadow: 0 0 5px rgba(1, 205, 254, 0.5), 0 0 10px rgba(1, 205, 254, 0.3);
+      }
+
+      /* Scrollbar styling */
+      ::-webkit-scrollbar {
+        width: 8px;
+        height: 8px;
+      }
+      ::-webkit-scrollbar-track {
+        background: #10002b; 
+      }
+      ::-webkit-scrollbar-thumb {
+        background: linear-gradient(#01cdfe, #ff71ce); 
+        border-radius: 4px;
+      }
+      ::-webkit-scrollbar-thumb:hover {
+        background: linear-gradient(#ff71ce, #01cdfe); 
+      }
+    </style>
+    <script>
+      tailwind.config = {
+        theme: {
+          extend: {
+            colors: {
+              proton: {
+                bg: '#10002b',
+                surface: 'rgba(36, 0, 70, 0.6)',
+                pink: '#ff71ce',
+                cyan: '#01cdfe',
+                lime: '#05ffa1',
+                text: '#e0e0ff',
+                border: 'rgba(1, 205, 254, 0.3)'
+              }
+            },
+            boxShadow: {
+              'neon-pink': '0 0 10px #ff71ce, 0 0 20px rgba(255, 113, 206, 0.4)',
+              'neon-cyan': '0 0 10px #01cdfe, 0 0 20px rgba(1, 205, 254, 0.4)',
+              'glass': '0 8px 32px 0 rgba(31, 38, 135, 0.37)',
+            },
+            animation: {
+              'pulse-slow': 'pulse 4s cubic-bezier(0.4, 0, 0.6, 1) infinite',
+              'float': 'float 6s ease-in-out infinite',
+              'spin-slow': 'spin 8s linear infinite',
+            },
+            keyframes: {
+              float: {
+                '0%, 100%': { transform: 'translateY(0)' },
+                '50%': { transform: 'translateY(-10px)' },
+              }
+            }
+          }
+        }
+      }
+    </script>
+  <script type="importmap">
+{
+  "imports": {
+    "react": "https://aistudiocdn.com/react@^19.2.0",
+    "react/": "https://aistudiocdn.com/react@^19.2.0/",
+    "react-dom/": "https://aistudiocdn.com/react-dom@^19.2.0/",
+    "recharts": "https://aistudiocdn.com/recharts@^3.5.1",
+    "lucide-react": "https://aistudiocdn.com/lucide-react@^0.555.0"
+  }
+}
+</script>
+<link rel="stylesheet" href="/index.css">
+</head>
+  <body>
+    <div id="root"></div>
+  <script type="module" src="/index.tsx"></script>
+</body>
+</html>
