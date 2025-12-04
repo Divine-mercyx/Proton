@@ -129,7 +129,7 @@ export const WalletConnection = () => {
                                 </button>
 
                                 <a
-                                    href={`https://suiscan.xyz/mainnet/account/${currentAccount.address}`}
+                                    href={`https://suiscan.xyz/testnet/account/${currentAccount.address}`}
                                     target="_blank"
                                     rel="noopener noreferrer"
                                     className="flex-1 flex items-center justify-center gap-2 px-3 py-2 bg-black/40 hover:bg-black/60 border border-cyan-500/30 rounded-sm transition-all hover:border-cyan-500/50"

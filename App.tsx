@@ -6,10 +6,11 @@ import { WalletState } from './types';
 import { ProtonLogo } from './components/ui/Icons';
 import { WalletConnection } from './components/WalletConnection';
 import { useCurrentAccount } from '@mysten/dapp-kit';
+import { useSuiClient } from "@mysten/dapp-kit";
 
 const App: React.FC = () => {
   const currentAccount = useCurrentAccount();
-  // Mock Wallet State
+  const suiClient = useSuiClient();
   const [wallet, setWallet] = useState<WalletState>({
     isConnected: false,
     address: null,
@@ -18,30 +19,49 @@ const App: React.FC = () => {
 
   const [isLoading, setIsLoading] = useState(true);
 
+  // Fetch real wallet balance
+  useEffect(() => {
+    const fetchBalance = async () => {
+      if (!currentAccount?.address) {
+        // Reset wallet state when disconnected
+        setWallet({
+          isConnected: false,
+          address: null,
+          balance: 0
+        });
+        return;
+      }
+
+      try {
+        const balanceResponse = await suiClient.getBalance({
+          owner: currentAccount.address,
+        });
+        const balance = Number(balanceResponse.totalBalance) / 1_000_000_000;
+        
+        setWallet({
+          isConnected: true,
+          address: currentAccount.address,
+          balance: balance
+        });
+      } catch (err) {
+        console.error("Failed to fetch balance", err);
+        // Even if balance fetch fails, we still consider wallet connected
+        setWallet({
+          isConnected: true,
+          address: currentAccount.address,
+          balance: 0
+        });
+      }
+    };
+
+    fetchBalance();
+  }, [currentAccount?.address, suiClient]);
+
   useEffect(() => {
     // Simulate initial system check
     const timer = setTimeout(() => setIsLoading(false), 1200);
     return () => clearTimeout(timer);
   }, []);
-
-  const connectWallet = () => {
-    // Simulate connection
-    setTimeout(() => {
-      setWallet({
-        isConnected: true,
-        address: '0x719...3b2a',
-        balance: 1450.23
-      });
-    }, 600);
-  };
-
-  const disconnectWallet = () => {
-    setWallet({
-      isConnected: false,
-      address: null,
-      balance: 0
-    });
-  };
 
   const scrollToSection = (id: string) => {
     if (wallet.isConnected) return; // Don't scroll if in dashboard
@@ -93,11 +113,6 @@ const App: React.FC = () => {
             )}
 
             {/* Wallet Action */}
-            {/* <WalletConnector 
-              wallet={wallet} 
-              onConnect={connectWallet} 
-              onDisconnect={disconnectWallet} 
-            /> */}
             <WalletConnection />
           </div>
         </div>
@@ -108,7 +123,7 @@ const App: React.FC = () => {
         {currentAccount ? (
           <Dashboard wallet={wallet} />
         ) : (
-          <LandingPage onConnect={connectWallet} />
+          <LandingPage onConnect={() => {}} />
         )}
       </div>
 

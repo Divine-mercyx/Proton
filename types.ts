@@ -32,3 +32,15 @@ export interface WalletState {
 
 export type SortField = 'asset' | 'platform' | 'apy' | 'tvl';
 export type SortOrder = 'asc' | 'desc';
+
+// Navi lending pool interface
+export interface NaviLendingPool {
+  id: number;
+  coinType: string;
+  symbol: string;
+  decimals: number;
+  supplyApr: number;
+  totalSupplyUsd: number;
+  totalBorrowUsd: number;
+  availableLiquidityUsd: number;
+}

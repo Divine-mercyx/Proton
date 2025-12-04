@@ -5,10 +5,9 @@ import { LendingOpportunity } from '../types';
 import { SuilendLogo, ScallopLogo, NaviLogo } from './ui/Icons';
 import { calculateYieldDisplay } from '../utils/earningsCalculator';
 import { DataService } from '../services/DataService';
-import { SuiClient, getFullnodeUrl } from '@mysten/sui/client';
-
-
-const client = new SuiClient({ url: getFullnodeUrl("mainnet") });
+import { useSuiClient, useSignAndExecuteTransaction } from "@mysten/dapp-kit";
+import { useCurrentAccount } from "@mysten/dapp-kit";
+import { lendWithNaviViaCetus } from '../services/navi';
 
 interface LendModalProps {
   opportunity: LendingOpportunity | null;
@@ -28,13 +27,19 @@ export const LendModal: React.FC<LendModalProps> = ({
   const [step, setStep] = useState<'idle' | 'swapping' | 'broadcasting' | 'success'>('idle');
   const [prices, setPrices] = useState<{sui: number, target: number}>({ sui: 0, target: 0 });
   const [loadingPrice, setLoadingPrice] = useState(false);
-  const [balance, setBalance] = useState<number | null>(null);
+  const [transactionResult, setTransactionResult] = useState<any>(null);
+  const [error, setError] = useState<string | null>(null);
+  const client = useSuiClient();
+  const currentAccount = useCurrentAccount();
+  const { mutate: signAndExecute } = useSignAndExecuteTransaction();
 
   
   useEffect(() => {
     if (isOpen && opportunity) {
       setStep('idle');
       setAmount('');
+      setTransactionResult(null);
+      setError(null);
       
       const fetchPrices = async () => {
         setLoadingPrice(true);
@@ -69,14 +74,77 @@ export const LendModal: React.FC<LendModalProps> = ({
 
   const handleMax = () => setAmount((userBalance * 0.99).toFixed(4)); // Leave dust
 
-  const handleAction = () => {
-    if (isSwapRequired) {
+  const handleAction = async () => {
+    if (!currentAccount) {
+      setError("Please connect your wallet first");
+      return;
+    }
+
+    if (opportunity.platform === 'Navi' && isSwapRequired) {
+      // Handle Navi lending with Cetus swap
+      try {
         setStep('swapping');
-        setTimeout(() => setStep('broadcasting'), 2500); // Wait for swap
-        setTimeout(() => setStep('success'), 5500); // Wait for deposit
+        setError(null);
+        
+        const signer = {
+          address: currentAccount.address,
+          signAndExecuteTransaction: signAndExecute
+        };
+        // We need the coin type for the target asset
+        // This is a simplified mapping - in a real app, you would fetch this from the protocol
+        const coinTypeMap: Record<string, string> = {
+          'USDC': '0x5d4b302506645c37ff133b98c4b50a5ae14841659738d6d733d59d0d217a93bf::coin::COIN',
+          'USDT': '0xc060006111016b8a020ad5b33834984a437aaa7d3c74c18e09a95d48aceab08c::coin::COIN',
+          'WETH': '0xaf8cd5edc19c4512f4259f0bee101a40d41ebed738ade5874359610ef8eeced5::coin::COIN',
+          'CETUS': '0x06864a6f921804860930db6ddbe2e16acdf8504eff3937f55d23dd2e709e09a3::cetus::CETUS',
+          'IKA': "0x7262fb2f7a3a14c888c438a3cd9b912469a58cf60f367352c46584262e8299aa::ika::IKA"
+        };
+        
+        const targetCoinType = coinTypeMap[opportunity.symbol];
+        if (!targetCoinType) {
+          throw new Error(`Unsupported asset: ${opportunity.symbol}`);
+        }
+        
+        // Validate amount
+        if (numericAmount <= 0) {
+          throw new Error("Please enter a valid amount greater than zero");
+        }
+        
+        // Convert SUI amount to base units (1 SUI = 1,000,000,000 base units)
+        const suiAmountBaseUnits = BigInt(Math.floor(numericAmount * 1_000_000_000));
+        
+        // Validate that we have enough balance
+        if (numericAmount > userBalance) {
+          throw new Error(`Insufficient SUI balance. You have ${userBalance.toFixed(4)} SUI available.`);
+        }
+        
+        console.log(`Initiating swap: ${numericAmount} SUI (${suiAmountBaseUnits} base units) to ${opportunity.symbol}`);
+        
+        // Call our lending function (which now only does the swap)
+        const result = await lendWithNaviViaCetus(
+          signer,
+          targetCoinType,
+          suiAmountBaseUnits,
+          0.5 // 0.5% slippage
+        );
+        
+        setTransactionResult(result);
+        setStep('success');
+      } catch (err: any) {
+        console.error('Swap error:', err);
+        setError(err.message || "Failed to complete swap. Please try again.");
+        setStep('idle');
+      }
     } else {
-        setStep('broadcasting');
-        setTimeout(() => setStep('success'), 2500);
+      // Handle other platforms or direct SUI lending
+      if (isSwapRequired) {
+          setStep('swapping');
+          setTimeout(() => setStep('broadcasting'), 2500); // Wait for swap
+          setTimeout(() => setStep('success'), 5500); // Wait for deposit
+      } else {
+          setStep('broadcasting');
+          setTimeout(() => setStep('success'), 2500);
+      }
     }
   };
 
@@ -138,15 +206,21 @@ export const LendModal: React.FC<LendModalProps> = ({
                    <CheckCircle size={48} className="text-proton-lime" />
                 </div>
                 <div className="text-center">
-                   <h2 className="text-3xl font-black italic text-white mb-2">COMPLETE</h2>
+                   <h2 className="text-3xl font-black italic text-white mb-2">
+                     {opportunity.platform === 'Navi' && isSwapRequired ? 'SWAP COMPLETE' : 'COMPLETE'}
+                   </h2>
                    <p className="text-gray-400 font-mono">
-                       {isSwapRequired ? `Swapped SUI & Deposited ${opportunity.symbol}` : `Deposited ${opportunity.symbol}`}
+                       {opportunity.platform === 'Navi' && isSwapRequired 
+                         ? `Swapped SUI to ${opportunity.symbol}. Please lend manually.` 
+                         : (isSwapRequired ? `Swapped SUI & Deposited ${opportunity.symbol}` : `Deposited ${opportunity.symbol}`)}
                    </p>
                 </div>
                 <div className="w-full bg-[#0a001a] border border-white/10 rounded-lg p-4 font-mono text-sm space-y-2">
                    <div className="flex justify-between">
                       <span className="text-gray-500">Tx Hash</span>
-                      <span className="text-proton-cyan truncate w-32">0x3fa...92b1</span>
+                      <span className="text-proton-cyan truncate w-32">
+                        {transactionResult?.swapTx || transactionResult?.digest || '0x3fa...92b1'}
+                      </span>
                    </div>
                    <div className="flex justify-between">
                       <span className="text-gray-500">Status</span>
@@ -158,8 +232,16 @@ export const LendModal: React.FC<LendModalProps> = ({
           ) : (
              <>
                <div className="space-y-4">
+                  {/* Error Message */}
+                  {error && (
+                    <div className="flex items-center gap-3 p-3 bg-red-500/10 border border-red-500/30 rounded-lg text-red-200 text-xs font-mono">
+                        <Info size={14} className="shrink-0" />
+                        <span>{error}</span>
+                    </div>
+                  )}
+
                   {/* Warning for Swap */}
-                  {isSwapRequired && (
+                  {isSwapRequired && !error && (
                       <div className="flex items-center gap-3 p-3 bg-yellow-500/10 border border-yellow-500/30 rounded-lg text-yellow-200 text-xs font-mono">
                           <RefreshCw size={14} className="shrink-0" />
                           <span>Auto-swap enabled: You will pay in SUI.</span>
@@ -246,7 +328,7 @@ export const LendModal: React.FC<LendModalProps> = ({
                   <Info className="text-blue-400 shrink-0" size={20} />
                   <p className="text-xs text-blue-200/80 leading-relaxed">
                      {isSwapRequired 
-                        ? `Proton will swap your SUI to ${opportunity.symbol} via best route aggregator and deposit in one transaction.`
+                        ? `Proton will swap your SUI to ${opportunity.symbol} via best route aggregator.`
                         : `You are interacting directly with the ${opportunity.platform} smart contract on Sui.`
                      }
                   </p>
@@ -264,7 +346,7 @@ export const LendModal: React.FC<LendModalProps> = ({
                    disabled={!numericAmount || numericAmount <= 0 || numericAmount > userBalance || loadingPrice}
                    className="w-full py-5 text-lg shadow-neon-cyan"
                 >
-                   {isSwapRequired ? `SWAP & LEND ${opportunity.symbol}` : `CONFIRM LEND`}
+                   {isSwapRequired ? `SWAP ${opportunity.symbol}` : `CONFIRM LEND`}
                 </Button>
              ) : (
                 <div className="space-y-3">

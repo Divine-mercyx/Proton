@@ -18,6 +18,17 @@ export default defineConfig(({ mode }) => {
         alias: {
           '@': path.resolve(__dirname, '.'),
         }
+      },
+      build: {
+        rollupOptions: {
+          external: ['@sentry/nextjs'],
+          output: {
+            manualChunks: undefined
+          }
+        }
+      },
+      optimizeDeps: {
+        exclude: ['@sentry/nextjs', '@naviprotocol/wallet-client']
       }
     };
 });
